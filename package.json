@@ -2,7 +2,7 @@
   "name": "herdr-dash",
   "displayName": "Herdr Dash",
   "description": "herdr 를 열고 계정별 사용량·에이전트 상태을 막대로 보여준다",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "publisher": "local",
   "license": "UNLICENSED",
   "engines": {

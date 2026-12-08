@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { sessionArgs, inventory, inventoryHtml, cpuPct, memPct, parseWorktrees, parseListeners, parseCwds, ownerOf, prSummary, diskUsage, bars, page } = require("./extension.js");
+const { tailnetHost, remoteCard, sessionArgs, inventory, inventoryHtml, cpuPct, memPct, parseWorktrees, parseListeners, parseCwds, ownerOf, prSummary, diskUsage, bars, page } = require("./extension.js");
 
 assert.strictEqual(cpuPct({ idle: 100, total: 200 }, { idle: 175, total: 300 }), 25);
 assert.strictEqual(cpuPct({ idle: 1, total: 2 }, { idle: 1, total: 2 }), null);
@@ -106,4 +106,19 @@ assert.ok(saved.includes('const toggled = {"1":false,"2":true,"sys":false};'));
 assert.ok(page("", "n0").includes("const toggled = {};"));
 assert.deepStrictEqual(diskUsage({ blocks: 1000, bavail: 250, bsize: 2 ** 30 }), { pct: 75, freeGb: 250 });
 assert.strictEqual(diskUsage(null), null);
+assert.strictEqual(tailnetHost(null), null);
+assert.strictEqual(tailnetHost({ BackendState: "Stopped" }), "");
+assert.strictEqual(tailnetHost({ BackendState: "Running", Self: { DNSName: "mac.tail1.ts.net.", TailscaleIPs: ["100.1.2.3"] } }), "mac.tail1.ts.net");
+assert.strictEqual(tailnetHost({ BackendState: "Running", Self: { DNSName: "", TailscaleIPs: ["100.1.2.3"] } }), "100.1.2.3");
+assert.strictEqual(remoteCard(null), "");
+const ready = remoteCard({ user: "me", host: "mac.tail1.ts.net", ssh: true }, ["--session", "x"]);
+assert.ok(ready.includes("<code>herdr --remote me@mac.tail1.ts.net --session x</code>"));
+assert.ok(ready.includes('href="command:herdrDash.copyRemote"'));
+// SSH가 꺼졌거나 Tailscale이 없으면 쓸 수 없는 명령을 보여 주지 않는다
+const noSsh = remoteCard({ user: "me", host: "mac.tail1.ts.net", ssh: false }, []);
+assert.ok(noSsh.includes("꺼짐") && !noSsh.includes("<code>"));
+const noTail = remoteCard({ user: "me", host: null, ssh: true }, []);
+assert.ok(noTail.includes("미설치") && !noTail.includes("<code>"));
+assert.ok(remoteCard({ user: "me", host: "", ssh: true }, []).includes("연결 안 됨"));
+assert.ok(remoteCard({ user: "me", host: "<b>", ssh: true }, []).includes("me@&lt;b&gt;"));
 console.log("ok");

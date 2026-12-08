@@ -6,6 +6,8 @@ const { execFile } = require("child_process");
 const CSWAP = path.join(os.homedir(), ".local/bin/cswap");
 const HERDR = "/opt/homebrew/bin/herdr";
 const GH = "/opt/homebrew/bin/gh";
+// Homebrew, 수동 설치, 앱(App Store·독립 실행형) 순으로 찾는다
+const TAILSCALE = ["/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"];
 
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -211,6 +213,25 @@ function agentRows(agents) {
   return `<details class="card fold" data-fold="agents" open><summary>에이전트<span class="count">${agents.length}</span></summary><ul>${rows.join("")}</ul></details>`;
 }
 
+// tailscale status --json → 이 Mac의 tailnet 이름. null은 미설치, ""은 설치됐지만 연결 안 됨
+function tailnetHost(status) {
+  if (!status) return null;
+  if (status.BackendState !== "Running" || !status.Self) return "";
+  return (status.Self.DNSName || "").replace(/\.$/, "") || (status.Self.TailscaleIPs || [])[0] || "";
+}
+
+const remoteCommand = (remote, args) => (remote && remote.host && remote.ssh ? ["herdr", "--remote", `${remote.user}@${remote.host}`, ...(args || [])].join(" ") : null);
+
+function remoteCard(remote, args) {
+  if (!remote) return "";
+  const cmd = remoteCommand(remote, args);
+  const tail = remote.host == null ? "미설치" : remote.host || "연결 안 됨";
+  return `<details class="card fold" data-fold="remote" open><summary>원격 접속</summary>
+<p class="row${remote.host ? "" : " bad"}"><span>Tailscale</span><span>${esc(tail)}</span></p>
+<p class="row${remote.ssh ? "" : " bad"}"><span>SSH</span><span>${remote.ssh ? "켜짐" : "꺼짐"}</span></p>
+${cmd ? `<p class="cmd"><code>${esc(cmd)}</code><a href="command:herdrDash.copyRemote" aria-label="접속 명령 복사">복사</a></p>` : ""}</details>`;
+}
+
 function worktreeCard(worktrees, pr) {
   if (!worktrees || !worktrees.length) return "";
   const rows = worktrees.map((wt) => {
@@ -224,12 +245,13 @@ function worktreeCard(worktrees, pr) {
   return `<details class="card fold" data-fold="wt" open><summary>워크트리<span class="count">${worktrees.length}</span></summary>${prRow}<ul>${rows.join("")}</ul></details>`;
 }
 
-function bars({ accounts, cpu, mem, disk, agents, worktrees, pr }) {
+function bars({ accounts, cpu, mem, disk, agents, worktrees, pr, remote, session }) {
   return [
     `<div class="card sys">${donut("CPU", cpu, `${os.cpus().length}코어`)}${donut("메모리", mem, `${Math.round(os.totalmem() / 2 ** 30)}GB`)}${donut("디스크", disk && disk.pct, disk ? `${disk.freeGb}G 남음` : "")}</div>`,
     accounts && accounts.length ? accounts.map(accountBars).join("\n") : bar("Fable", null),
     worktreeCard(worktrees, pr),
     agentRows(agents),
+    remoteCard(remote, session),
   ].join("\n");
 }
 
@@ -264,6 +286,10 @@ summary:focus-visible{outline:2px solid var(--vscode-focusBorder);outline-offset
 .row{display:flex;justify-content:space-between;gap:8px;margin:0 0 4px;font-size:.85em;color:var(--muted-fg)}
 .row span:last-child{font-variant-numeric:tabular-nums;color:var(--fg)}
 .row.bad span:last-child{color:var(--bar-red)}
+.row{overflow-wrap:anywhere}
+.cmd{display:flex;align-items:flex-start;gap:8px;margin:8px 0 0;padding-top:8px;border-top:1px solid var(--border);font-size:.85em}
+.cmd code{flex:1;overflow-wrap:anywhere;font-family:var(--vscode-editor-font-family,monospace);color:var(--fg)}
+.cmd a{flex:none;color:var(--vscode-textLink-foreground)}
 .row+ul{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
 a{color:inherit;text-decoration:none}
 a:hover{text-decoration:underline}
@@ -310,7 +336,7 @@ a.btn:focus-visible{outline:2px solid var(--vscode-focusBorder);outline-offset:2
 
 function activate(context) {
   const vscode = require("vscode");
-  const state = { accounts: null, cpu: null, mem: null, disk: null, agents: null, worktrees: null, pr: null, inv: null };
+  const state = { accounts: null, cpu: null, mem: null, disk: null, agents: null, worktrees: null, pr: null, inv: null, remote: null, session: [] };
   // 같은 대시보드를 탐색기 뷰와 액티비티 바 전용 뷰 양쪽에 그린다
   const views = new Set();
   const visible = () => [...views].some((v) => v.visible);
@@ -348,6 +374,11 @@ function activate(context) {
     );
     return sessionArgs(cwd, sessions);
   };
+  const loadRemote = async () => {
+    const bin = TAILSCALE.find((p) => fs.existsSync(p));
+    const [status, ssh] = await Promise.all([bin ? out(bin, ["status", "--json"]) : null, out("/usr/bin/nc", ["-z", "-G", "2", "127.0.0.1", "22"])]);
+    return { user: os.userInfo().username, host: tailnetHost(bin ? json(status) || {} : null), ssh: ssh !== null };
+  };
   const loadWorktrees = async (cwd) => {
     const list = parseWorktrees((await out("git", ["worktree", "list", "--porcelain"], cwd)) || "");
     const listeners = parseListeners((await out("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn"])) || "");
@@ -377,7 +408,7 @@ function activate(context) {
       state.disk = null;
     }
     paint();
-    const [vmStat, agents, worktrees] = await Promise.all([out("vm_stat", []), session(cwd).then((args) => out(HERDR, [...args, "agent", "list"])), cwd ? loadWorktrees(cwd) : null]);
+    const [vmStat, agents, worktrees] = await Promise.all([out("vm_stat", []), session(cwd).then((args) => out(HERDR, [...(state.session = args), "agent", "list"])), cwd ? loadWorktrees(cwd) : null]);
     state.mem = vmStat && memPct(vmStat, os.totalmem());
     state.agents = ((json(agents) || {}).result || {}).agents || null;
     state.worktrees = worktrees;
@@ -388,10 +419,12 @@ function activate(context) {
     if (!visible()) return;
     const cwd = folder();
     state.inv = cwd ? inventory(os.homedir(), cwd) : null;
-    const [accounts, pr] = await Promise.all([
+    const [accounts, pr, remote] = await Promise.all([
       out(CSWAP, ["list", "--json"]),
       cwd ? out(GH, ["pr", "view", "--json", "number,url,reviewDecision,comments,reviews,statusCheckRollup"], cwd) : null,
+      loadRemote(),
     ]);
+    state.remote = remote;
     state.accounts = (json(accounts) || {}).accounts || null;
     state.pr = json(pr);
     paint();
@@ -417,12 +450,19 @@ function activate(context) {
     vscode.commands.executeCommand("vscode.openFolder", vscode.Uri.file(dir), { forceNewWindow: true });
   };
 
+  const copyRemote = async () => {
+    const cmd = remoteCommand(state.remote, state.session);
+    if (!cmd) return;
+    await vscode.env.clipboard.writeText(cmd);
+    vscode.window.setStatusBarMessage("herdr 접속 명령을 복사했습니다", 3000);
+  };
+
   const stop = () => timers.forEach(clearInterval);
 
   const provider = {
     resolveWebviewView(v) {
       views.add(v);
-      v.webview.options = { enableScripts: true, enableCommandUris: ["herdrDash.open", "herdrDash.openFolder"] };
+      v.webview.options = { enableScripts: true, enableCommandUris: ["herdrDash.open", "herdrDash.openFolder", "herdrDash.copyRemote"] };
       v.webview.html = page(bars(state), require("crypto").randomBytes(16).toString("hex"), context.globalState.get("herdrDash.toggled"));
       v.webview.onDidReceiveMessage((toggled) => context.globalState.update("herdrDash.toggled", toggled));
       refresh();
@@ -440,9 +480,10 @@ function activate(context) {
     vscode.commands.registerCommand("herdrDash.open", open),
     vscode.commands.registerCommand("herdrDash.openFolder", openFolder),
     vscode.commands.registerCommand("herdrDash.refresh", refresh),
+    vscode.commands.registerCommand("herdrDash.copyRemote", copyRemote),
     ...["herdrDash.view", "herdrDash.side"].map((id) => vscode.window.registerWebviewViewProvider(id, provider)),
     { dispose: stop },
   );
 }
 
-module.exports = { activate, sessionArgs, inventory, inventoryHtml, cpuPct, memPct, parseWorktrees, parseListeners, parseCwds, ownerOf, prSummary, diskUsage, bars, page };
+module.exports = { activate, tailnetHost, remoteCard, sessionArgs, inventory, inventoryHtml, cpuPct, memPct, parseWorktrees, parseListeners, parseCwds, ownerOf, prSummary, diskUsage, bars, page };

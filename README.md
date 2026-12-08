@@ -13,6 +13,18 @@ herdr로 여러 Claude Code 에이전트를 돌릴 때 필요한 상태를 VS Co
 - git 워크트리 목록: 브랜치, 변경 파일 수, 실행 중인 dev 서버 포트, 현재 브랜치의 PR 상태
 - herdr 에이전트 목록: 분할창별 컨텍스트 사용률(`ctx`)과 상태
 - 프로젝트에 설정된 MCP 서버·스킬·플러그인 목록
+- 원격 접속 준비 상태: Tailscale 연결 여부, SSH 켜짐 여부, 다른 기기에서 붙는 명령
+
+## 밖에서 접속하기 (Tailscale)
+
+"원격 접속" 카드는 이 Mac에 다른 기기에서 붙을 수 있는지 보여 준다. 설치와 설정은 하지 않고 상태만 읽는다.
+
+1. 이 Mac과 접속할 기기에 [Tailscale](https://tailscale.com/download)을 설치하고 같은 계정으로 로그인한다.
+2. 이 Mac의 시스템 설정 > 일반 > 공유에서 "원격 로그인"을 켠다.
+3. 두 줄이 모두 정상이면 카드에 `herdr --remote <사용자>@<tailnet 이름> --session <세션>` 명령이 나온다. "복사"를 눌러 접속할 기기의 터미널에 붙여 넣는다. 접속할 기기에도 `herdr`가 있어야 한다.
+4. `herdr`를 설치할 수 없는 기기(휴대폰의 SSH 앱 등)에서는 `ssh <사용자>@<tailnet 이름>`으로 들어온 뒤 `herdr --session <세션>`을 실행한다.
+
+세션 이름은 "herdr 열기" 버튼과 같은 규칙으로 고른다. SSH는 이 Mac의 22번 포트가 열려 있는지로 판단하므로, 포트를 바꿨다면 "꺼짐"으로 나온다. 상태는 1분마다 다시 읽는다.
 
 ## herdr 세션 고르기
 
@@ -58,4 +70,4 @@ git clone https://github.com/byungnamchoi/herdr-dash.git ~/.config/herdr/vscode-
 
 ## 고정 경로
 
-`extension.js`는 `/opt/homebrew/bin/herdr`, `/opt/homebrew/bin/gh`, `~/.local/bin/cswap`, `/usr/sbin/lsof`를 직접 부른다. 다른 위치에 설치했다면 파일 위쪽의 상수를 고친다.
+`extension.js`는 `/opt/homebrew/bin/herdr`, `/opt/homebrew/bin/gh`, `~/.local/bin/cswap`, `/usr/sbin/lsof`, `/usr/bin/nc`를 직접 부른다. `tailscale`은 `/opt/homebrew/bin`, `/usr/local/bin`, `/Applications/Tailscale.app` 순으로 찾는다. 다른 위치에 설치했다면 파일 위쪽의 상수를 고친다.
