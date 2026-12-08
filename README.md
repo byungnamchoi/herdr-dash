@@ -19,7 +19,7 @@ herdr로 여러 Claude Code 에이전트를 돌릴 때 필요한 상태를 VS Co
 
 "원격 접속" 카드는 이 Mac에 다른 기기에서 붙을 수 있는지 보여 준다. 설치와 설정은 하지 않고 상태만 읽는다.
 
-1. 이 Mac과 접속할 기기에 [Tailscale](https://tailscale.com/download)을 설치하고 같은 계정으로 로그인한다.
+1. 이 Mac과 접속할 기기에 [Tailscale](https://tailscale.com/download)을 설치하고 같은 Tailscale 계정으로 로그인한다. Claude 계정과는 무관하다.
 2. 이 Mac의 시스템 설정 > 일반 > 공유에서 "원격 로그인"을 켠다.
 3. 두 줄이 모두 정상이면 카드에 `herdr --remote <사용자>@<tailnet 이름> --session <세션>` 명령이 나온다. "복사"를 눌러 접속할 기기의 터미널에 붙여 넣는다. 접속할 기기에도 `herdr`가 있어야 한다.
 4. `herdr`를 설치할 수 없는 기기(휴대폰의 SSH 앱 등)에서는 `ssh <사용자>@<tailnet 이름>`으로 들어온 뒤 `herdr --session <세션>`을 실행한다.
