@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { inventory, inventoryHtml, cpuPct, memPct, parseWorktrees, parseListeners, parseCwds, ownerOf, prSummary, diskUsage, bars, page } = require("./extension.js");
+const { sessionArgs, inventory, inventoryHtml, cpuPct, memPct, parseWorktrees, parseListeners, parseCwds, ownerOf, prSummary, diskUsage, bars, page } = require("./extension.js");
 
 assert.strictEqual(cpuPct({ idle: 100, total: 200 }, { idle: 175, total: 300 }), 25);
 assert.strictEqual(cpuPct({ idle: 1, total: 2 }, { idle: 1, total: 2 }), null);
@@ -20,6 +20,13 @@ assert.deepStrictEqual(parseListeners("p10\ncnode\nf20\nn*:4321\nf21\nn[::1]:432
   { pid: "10", port: 4321 },
   { pid: "12", port: 4322 },
 ]);
+assert.deepStrictEqual(sessionArgs("/d/my proj.v2", []), ["--session", "my-proj-v2"]);
+assert.deepStrictEqual(sessionArgs(undefined, []), []);
+const sess = [{ name: "default", default: true, cwds: ["/d/a/src", "/d/ab"] }, { name: "x", default: false, cwds: ["/d/c"] }];
+assert.deepStrictEqual(sessionArgs("/d/a", sess), []);
+assert.deepStrictEqual(sessionArgs("/d/c", sess), ["--session", "x"]);
+assert.deepStrictEqual(sessionArgs("/d/b", sess), ["--session", "b"]);
+assert.deepStrictEqual(sessionArgs("/d/c", [...sess, { name: "c", default: false, cwds: ["/d/c"] }]), ["--session", "c"]);
 assert.deepStrictEqual(parseCwds("p10\nfcwd\nn/r/.worktrees/a\np12\nfcwd\nn/r\n"), { 10: "/r/.worktrees/a", 12: "/r" });
 assert.strictEqual(prSummary({ statusCheckRollup: [{ conclusion: "SUCCESS" }, { conclusion: "FAILURE" }], reviewDecision: "APPROVED", comments: [1], reviews: [1, 2] }).text, "CI 실패 1 · 승인 · 코멘트 3");
 assert.strictEqual(prSummary({ statusCheckRollup: [{ status: "IN_PROGRESS" }, { conclusion: "SUCCESS" }] }).text, "CI 진행 중");

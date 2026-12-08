@@ -59,6 +59,18 @@ function parseListeners(lsof) {
   return [...found.values()];
 }
 
+// 이 폴더 안에서 분할창을 돌리던 세션이 있으면 그 세션을 잇고, 없으면 폴더 이름의 새 세션을 연다.
+// 기본 세션은 맥 전체가 공유하므로 쓰던 흔적이 없는 프로젝트에는 붙이지 않는다
+// shortcut: 새 세션 이름은 폴더 이름만 쓴다, 이름이 같은 다른 경로의 폴더를 함께 쓰게 되면 경로 해시를 붙인다
+function sessionArgs(dir, sessions) {
+  if (!dir) return [];
+  const own = path.basename(dir).replace(/[^A-Za-z0-9_-]/g, "-");
+  const used = (sessions || []).filter((s) => s.cwds.some((c) => c === dir || c.startsWith(dir + path.sep)));
+  const pick = used.find((s) => s.name === own) || used[0];
+  if (!pick) return ["--session", own];
+  return pick.default ? [] : ["--session", pick.name];
+}
+
 function parseCwds(lsof) {
   const cwds = {};
   let pid = null;
@@ -325,6 +337,17 @@ function activate(context) {
     return first && first.uri.fsPath;
   };
 
+  const session = async (cwd) => {
+    if (!cwd) return [];
+    const list = ((json(await out(HERDR, ["session", "list", "--json"])) || {}).sessions || []).filter((s) => s.running);
+    const sessions = await Promise.all(
+      list.map(async (s) => {
+        const panes = ((json(await out(HERDR, ["--session", s.name, "pane", "list"])) || {}).result || {}).panes || [];
+        return { name: s.name, default: s.default, cwds: panes.map((p) => p.cwd) };
+      }),
+    );
+    return sessionArgs(cwd, sessions);
+  };
   const loadWorktrees = async (cwd) => {
     const list = parseWorktrees((await out("git", ["worktree", "list", "--porcelain"], cwd)) || "");
     const listeners = parseListeners((await out("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn"])) || "");
@@ -354,7 +377,7 @@ function activate(context) {
       state.disk = null;
     }
     paint();
-    const [vmStat, agents, worktrees] = await Promise.all([out("vm_stat", []), out(HERDR, ["agent", "list"]), cwd ? loadWorktrees(cwd) : null]);
+    const [vmStat, agents, worktrees] = await Promise.all([out("vm_stat", []), session(cwd).then((args) => out(HERDR, [...args, "agent", "list"])), cwd ? loadWorktrees(cwd) : null]);
     state.mem = vmStat && memPct(vmStat, os.totalmem());
     state.agents = ((json(agents) || {}).result || {}).agents || null;
     state.worktrees = worktrees;
@@ -379,11 +402,11 @@ function activate(context) {
     slow();
   };
 
-  const open = () => {
+  const open = async () => {
     let herdr = vscode.window.terminals.find((t) => t.name === "herdr");
     if (!herdr) {
       herdr = vscode.window.createTerminal({ name: "herdr" });
-      herdr.sendText("herdr");
+      herdr.sendText(["herdr", ...(await session(folder()))].join(" "));
     }
     herdr.show();
   };
@@ -422,4 +445,4 @@ function activate(context) {
   );
 }
 
-module.exports = { activate, inventory, inventoryHtml, cpuPct, memPct, parseWorktrees, parseListeners, parseCwds, ownerOf, prSummary, diskUsage, bars, page };
+module.exports = { activate, sessionArgs, inventory, inventoryHtml, cpuPct, memPct, parseWorktrees, parseListeners, parseCwds, ownerOf, prSummary, diskUsage, bars, page };
