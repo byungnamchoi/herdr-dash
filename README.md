@@ -13,7 +13,7 @@ herdr로 여러 Claude Code 에이전트를 돌릴 때 필요한 상태를 VS Co
 ## 설치
 
 ```sh
-git clone <이 저장소> ~/.config/herdr/vscode-herdr-dash
+git clone https://github.com/byungnamchoi/herdr-dash.git ~/.config/herdr/vscode-herdr-dash
 ~/.config/herdr/vscode-herdr-dash/install.sh
 ```
 
