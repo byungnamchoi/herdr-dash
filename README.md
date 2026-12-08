@@ -2,6 +2,10 @@
 
 herdr로 여러 Claude Code 에이전트를 돌릴 때 필요한 상태를 VS Code 사이드바 한 곳에 모아 보여 주는 개인용 로컬 확장이다. macOS 전용이다.
 
+<img src="docs/preview.png" alt="herdr-dash 패널 미리보기: 시스템 도넛, 계정 카드, 워크트리, 에이전트, Claude 구성" width="320">
+
+미리보기는 예시 데이터로 그린 화면이다.
+
 ## 보여 주는 것
 
 - CPU·메모리·디스크 사용률 (도넛)

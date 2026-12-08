@@ -236,7 +236,7 @@ body{--fg:var(--vscode-foreground);--bg:var(--vscode-sideBar-background,var(--vs
 .dn .ring{stroke:color-mix(in srgb,var(--fg) 14%,transparent)}
 .dn p{display:flex;flex-direction:column;margin:0;font-size:.85em;line-height:1.3}
 .dn b{font-weight:600}
-.dn span{color:var(--muted-fg)}
+.dn span{word-break:keep-all;color:var(--muted-fg)}
 .fold>summary{display:flex;align-items:center;gap:8px;padding:0;list-style:none;font-size:1em;font-weight:600}
 .fold>summary::-webkit-details-marker{display:none}
 .fold>summary::after{content:"";flex:none;width:6px;height:6px;margin:0 2px 3px auto;border:solid var(--muted-fg);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
