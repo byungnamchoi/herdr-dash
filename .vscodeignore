@@ -1,0 +1,8 @@
+node_modules
+variants/
+claude/
+herdr/
+install.sh
+README.md
+.gitignore
+*.vsix

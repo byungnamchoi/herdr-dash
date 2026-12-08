@@ -1,0 +1,72 @@
+{
+  "name": "herdr-dash",
+  "displayName": "Herdr Dash",
+  "description": "herdr 를 열고 계정별 사용량·에이전트 상태을 막대로 보여준다",
+  "version": "0.2.5",
+  "publisher": "local",
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./extension.js",
+  "scripts": {
+    "test": "node test.js"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "herdrDash.open",
+        "title": "Herdr Dash: herdr 열기",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "herdrDash.refresh",
+        "title": "Herdr Dash: 사용량 새로고침",
+        "icon": "$(refresh)"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "herdrDash.view",
+          "name": "Herdr",
+          "type": "webview",
+          "icon": "media/herdr.png",
+          "contextualTitle": "Herdr"
+        }
+      ],
+      "herdrDash": [
+        {
+          "id": "herdrDash.side",
+          "name": "Herdr",
+          "type": "webview",
+          "icon": "media/herdr.png",
+          "contextualTitle": "Herdr"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "herdrDash.open",
+          "when": "view == herdrDash.view || view == herdrDash.side",
+          "group": "navigation@1"
+        },
+        {
+          "command": "herdrDash.refresh",
+          "when": "view == herdrDash.view || view == herdrDash.side",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "herdrDash",
+          "title": "Herdr",
+          "icon": "media/herdr.png"
+        }
+      ]
+    }
+  }
+}
