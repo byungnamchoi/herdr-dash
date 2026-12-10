@@ -71,3 +71,7 @@ git clone https://github.com/byungnamchoi/herdr-dash.git ~/.config/herdr/vscode-
 ## 고정 경로
 
 `extension.js`는 `/opt/homebrew/bin/herdr`, `/opt/homebrew/bin/gh`, `~/.local/bin/cswap`, `/usr/sbin/lsof`, `/usr/bin/nc`를 직접 부른다. `tailscale`은 `/opt/homebrew/bin`, `/usr/local/bin`, `/Applications/Tailscale.app` 순으로 찾는다. 다른 위치에 설치했다면 파일 위쪽의 상수를 고친다.
+
+## 라이선스
+
+[MIT](LICENSE)
